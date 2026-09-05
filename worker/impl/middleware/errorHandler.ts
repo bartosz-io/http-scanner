@@ -16,7 +16,6 @@ export const ERROR_MAP: Record<string, { status: number; message: string }> = {
   SCAN_TIMEOUT: { status: 504, message: 'Scan timed out after 45 seconds' },
   INTERNAL_ERROR: { status: 500, message: 'An internal error occurred' },
   INVALID_LEAD_SUBMISSION: { status: 400, message: 'Check the lead form fields and try again' },
-  LEAD_NOT_ELIGIBLE: { status: 400, message: 'Paid help requests are available for reports scoring below 80' },
   DATABASE_ERROR: { status: 500, message: 'An internal error occurred' },
   // Admin stats specific error codes
   UNAUTHORIZED: { status: 401, message: 'Authentication required to access this resource' },

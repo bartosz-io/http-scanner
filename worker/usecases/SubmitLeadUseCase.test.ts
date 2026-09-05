@@ -21,7 +21,6 @@ const input: LeadSubmissionRequestDTO = {
   name: 'Ada Lovelace',
   email: 'ada@example.com',
   message: 'Please help secure my site.',
-  consent: true,
   website: '',
 };
 
@@ -147,7 +146,7 @@ describe('SubmitLeadUseCase', () => {
     });
   });
 
-  it.each([80, 100])('rejects a score of %i before persisting a lead', async (score) => {
+  it.each([80, 100])('accepts a lead regardless of report score %i', async (score) => {
     const report = new Report(
       valid.hash,
       valid.url,
@@ -158,9 +157,9 @@ describe('SubmitLeadUseCase', () => {
     );
     const { events, useCase } = createUseCase(report);
 
-    await expect(useCase.execute(input)).rejects.toThrow('LEAD_NOT_ELIGIBLE');
+    await expect(useCase.execute(input)).resolves.toEqual({ leadId: 'lead-123' });
 
-    expect(events).toEqual(['report:find']);
+    expect(events).toEqual(['report:find', 'lead:save', 'email:send', 'lead:sent']);
   });
 
   it('rejects a submission when its report no longer exists', async () => {

@@ -31,7 +31,6 @@ export class SubmitLeadUseCase {
   async execute(input: LeadSubmissionRequestDTO): Promise<{ leadId: string }> {
     const report = await this.reports.findByHash(input.hash);
     if (!report) throw new Error('NOT_FOUND');
-    if (report.score >= 80) throw new Error('LEAD_NOT_ELIGIBLE');
 
     const lead: Lead = {
       id: this.createId(),

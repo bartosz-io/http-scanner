@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { BellRing } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import {
@@ -24,12 +25,46 @@ import type { LeadFormProps } from '@/types/reportTypes';
 
 type LeadFormInput = z.input<typeof leadSubmissionSchema>;
 type SubmissionState = 'idle' | 'error' | 'success';
+type LeadFormVariant = NonNullable<LeadFormProps['variant']>;
+
+const FORM_COPY: Record<LeadFormVariant, {
+  heading: string;
+  description: string;
+  badge?: string;
+  formLabel: string;
+  successHeading: string;
+  successDescription: string;
+  submittingLabel: string;
+  submitLabel: string;
+}> = {
+  'paid-help': {
+    heading: 'Need help fixing your security headers?',
+    description: "Request help configuring your site's HTTP security headers.",
+    formLabel: 'Paid security help request',
+    successHeading: 'Your request has been received.',
+    successDescription: 'We will contact you about paid security configuration support.',
+    submittingLabel: 'Requesting help…',
+    submitLabel: 'Request help',
+  },
+  monitoring: {
+    heading: 'Know the moment your security drops.',
+    description: 'Stay ahead of security regressions with alerts via email, Slack, or Teams.',
+    badge: 'Security monitoring · Early access',
+    formLabel: 'Monitoring early access request',
+    successHeading: 'You’re on the list.',
+    successDescription: 'We’ll contact you when monitoring is ready.',
+    submittingLabel: 'Requesting access…',
+    submitLabel: 'Request early access',
+  },
+};
 
 export function LeadForm({
   hash,
   score,
+  variant = 'paid-help',
   submit = submitLeadSubmission,
   capture = capturePostHogEventWithoutAttribution,
+  onSuccess,
 }: LeadFormProps) {
   const [submissionState, setSubmissionState] = useState<SubmissionState>('idle');
   const [showMessage, setShowMessage] = useState(false);
@@ -41,10 +76,11 @@ export function LeadForm({
       name: '',
       email: '',
       message: '',
-      consent: false,
       website: '',
     },
   });
+  const copy = FORM_COPY[variant];
+  const isMonitoring = variant === 'monitoring';
 
   useEffect(() => {
     capture('lead form viewed', { hash, score });
@@ -57,16 +93,26 @@ export function LeadForm({
 
     submissionInFlight.current = true;
     setSubmissionState('idle');
+    let submissionSucceeded = false;
 
     try {
       await submit(values);
       capture('lead submitted', { hash, score });
       setSubmissionState('success');
+      submissionSucceeded = true;
     } catch {
       capture('lead submission failed', { hash, score });
       setSubmissionState('error');
     } finally {
       submissionInFlight.current = false;
+    }
+
+    if (submissionSucceeded) {
+      try {
+        onSuccess?.();
+      } catch (error) {
+        console.error('Lead form success callback failed:', error);
+      }
     }
   };
 
@@ -75,28 +121,44 @@ export function LeadForm({
   };
 
   return (
-    <div className="ph-no-capture ph-mask">
-      <div className="flex flex-col overflow-hidden rounded-md border">
-        <div className="bg-muted px-6 py-3">
-          <h2 className="text-xl font-semibold">Need help fixing your security headers?</h2>
+    <div className={`ph-no-capture ph-mask${isMonitoring ? ' h-full' : ''}`}>
+      <div className={isMonitoring
+        ? 'flex h-full flex-col overflow-hidden rounded-lg border-2 border-orange-400 bg-gradient-to-br from-orange-50 via-background to-background shadow-xl shadow-orange-200/50 dark:border-orange-600 dark:from-orange-950/30 dark:shadow-none'
+        : 'flex flex-col overflow-hidden rounded-md border'}>
+        <div className={isMonitoring
+          ? 'bg-zinc-950 px-6 py-4 text-white dark:bg-zinc-900'
+          : 'bg-muted px-6 py-3'}>
+          {copy.badge && (
+            <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-orange-300">
+              <BellRing className="size-4" aria-hidden="true" />
+              <span>{copy.badge}</span>
+            </div>
+          )}
+          <h2 className={isMonitoring
+            ? 'text-2xl font-bold leading-tight'
+            : 'text-xl font-semibold'}>
+            {copy.heading}
+          </h2>
         </div>
-        <div className="flex-grow p-4 sm:p-5">
+        <div className={isMonitoring
+          ? 'flex-grow p-5 sm:p-6'
+          : 'flex-grow p-4 sm:p-5'}>
           {submissionState === 'success' ? (
             <div role="status" className="space-y-2">
-              <p className="font-medium">Your request has been received.</p>
+              <p className="font-medium">{copy.successHeading}</p>
               <p className="text-muted-foreground text-sm">
-                We will contact you about paid security configuration support.
+                {copy.successDescription}
               </p>
             </div>
           ) : (
             <>
               <p className="text-muted-foreground mb-3 text-sm">
-                Request help configuring your site&apos;s HTTP security headers.
+                {copy.description}
               </p>
               <Form {...form}>
                 <form
-                  aria-label="Paid security help request"
-                  className="space-y-3"
+                  aria-label={copy.formLabel}
+                  className={isMonitoring ? 'space-y-4' : 'space-y-3'}
                   onSubmit={onSubmit}
                 >
                   <input type="hidden" {...form.register('hash')} />
@@ -117,6 +179,7 @@ export function LeadForm({
                               autoComplete="name"
                               maxLength={LEAD_FIELD_LIMITS.name}
                               aria-required="true"
+                              className={isMonitoring ? 'bg-white dark:bg-zinc-950/50' : undefined}
                               {...field}
                             />
                           </FormControl>
@@ -137,6 +200,7 @@ export function LeadForm({
                               autoComplete="email"
                               maxLength={LEAD_FIELD_LIMITS.email}
                               aria-required="true"
+                              className={isMonitoring ? 'bg-white dark:bg-zinc-950/50' : undefined}
                               {...field}
                             />
                           </FormControl>
@@ -146,71 +210,48 @@ export function LeadForm({
                     />
                   </div>
 
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      checked={showMessage}
-                      onChange={(event) => {
-                        const checked = event.target.checked;
-                        setShowMessage(checked);
-                        if (!checked) {
-                          form.setValue('message', '', {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          });
-                        }
-                      }}
-                    />
-                    <span>Add custom message</span>
-                  </label>
+                  {!isMonitoring && (
+                    <>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="size-4"
+                          checked={showMessage}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            setShowMessage(checked);
+                            if (!checked) {
+                              form.setValue('message', '', {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }
+                          }}
+                        />
+                        <span>Add custom message</span>
+                      </label>
 
-                  {showMessage && (
-                    <FormField
-                      control={form.control}
-                      name="message"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Message</FormLabel>
-                          <FormControl>
-                            <Textarea
-                              maxLength={LEAD_FIELD_LIMITS.message}
-                              placeholder="What would you like help with?"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
+                      {showMessage && (
+                        <FormField
+                          control={form.control}
+                          name="message"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Message</FormLabel>
+                              <FormControl>
+                                <Textarea
+                                  maxLength={LEAD_FIELD_LIMITS.message}
+                                  placeholder="What would you like help with?"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                       )}
-                    />
+                    </>
                   )}
-
-                  <FormField
-                    control={form.control}
-                    name="consent"
-                    render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-start gap-2">
-                          <FormControl>
-                            <input
-                              type="checkbox"
-                              className="mt-1 size-4"
-                              aria-required="true"
-                              checked={field.value}
-                              onBlur={field.onBlur}
-                              onChange={field.onChange}
-                              name={field.name}
-                              ref={field.ref}
-                            />
-                          </FormControl>
-                          <FormLabel className="font-normal leading-5">
-                            I agree to be contacted about paid security configuration support.
-                          </FormLabel>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
 
                   {submissionState === 'error' && (
                     <p role="alert" className="text-destructive text-sm">
@@ -218,12 +259,18 @@ export function LeadForm({
                     </p>
                   )}
 
-                  <Button type="submit" disabled={form.formState.isSubmitting}>
+                  <Button
+                    type="submit"
+                    disabled={form.formState.isSubmitting}
+                    className={isMonitoring
+                      ? 'h-11 w-full bg-orange-700 text-base font-semibold text-white shadow-md hover:bg-orange-800 focus-visible:ring-orange-500'
+                      : undefined}
+                  >
                     {form.formState.isSubmitting
-                      ? 'Requesting help…'
+                      ? copy.submittingLabel
                       : submissionState === 'error'
                         ? 'Try again'
-                        : 'Request help'}
+                        : copy.submitLabel}
                   </Button>
                 </form>
               </Form>

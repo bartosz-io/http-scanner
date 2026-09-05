@@ -23,9 +23,6 @@ async function fillValidForm() {
   await user.type(screen.getByLabelText('Email'), 'ada@example.com');
   const message = await revealMessage(user);
   await user.type(message, 'Help with CSP');
-  await user.click(screen.getByRole('checkbox', {
-    name: 'I agree to be contacted about paid security configuration support.',
-  }));
   return user;
 }
 
@@ -35,7 +32,7 @@ async function revealMessage(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('LeadForm', () => {
-  it('shows field-specific errors for required name, email, and consent', async () => {
+  it('shows field-specific errors for required name and email', async () => {
     const user = userEvent.setup();
     const submit = vi.fn().mockResolvedValue(ACCEPTED);
 
@@ -44,8 +41,30 @@ describe('LeadForm', () => {
 
     expect(await screen.findByText('Enter your name.')).not.toBeNull();
     expect(await screen.findByText('Enter a valid email address.')).not.toBeNull();
-    expect(await screen.findByText('Consent is required.')).not.toBeNull();
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('renders a focused monitoring early-access form', () => {
+    render(
+      <LeadForm
+        hash={HASH}
+        score={SCORE}
+        variant="monitoring"
+        submit={vi.fn()}
+        capture={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('heading', {
+      name: 'Know the moment your security drops.',
+    })).not.toBeNull();
+    expect(screen.getByText(
+      'Stay ahead of security regressions with alerts via email, Slack, or Teams.'
+    )).not.toBeNull();
+    expect(screen.getByText('Security monitoring · Early access')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Request early access' })).not.toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Add custom message' })).toBeNull();
+    expect(screen.queryByText(/I agree to be contacted/)).toBeNull();
   });
 
   it('enforces the field limits in the rendered controls', async () => {
@@ -97,9 +116,6 @@ describe('LeadForm', () => {
     render(<LeadForm hash={HASH} score={SCORE} submit={submit} capture={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Ada Lovelace');
     await user.type(screen.getByLabelText('Email'), 'ada@example.com');
-    await user.click(screen.getByRole('checkbox', {
-      name: 'I agree to be contacted about paid security configuration support.',
-    }));
     await user.click(screen.getByRole('button', { name: 'Request help' }));
 
     await waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({
@@ -158,13 +174,62 @@ describe('LeadForm', () => {
       name: 'Ada Lovelace',
       email: 'ada@example.com',
       message: 'Help with CSP',
-      consent: true,
       website: '',
     });
     expect(capture.mock.calls).toEqual([
       ['lead form viewed', { hash: HASH, score: SCORE }],
       ['lead submitted', { hash: HASH, score: SCORE }],
     ]);
+  });
+
+  it('notifies its owner after a successful monitoring request', async () => {
+    const onSuccess = vi.fn();
+    const submit = vi.fn().mockResolvedValue(ACCEPTED);
+    const user = userEvent.setup();
+    render(
+      <LeadForm
+        hash={HASH}
+        score={SCORE}
+        variant="monitoring"
+        submit={submit}
+        capture={vi.fn()}
+        onSuccess={onSuccess}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Name'), 'Ada Lovelace');
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com');
+    expect(onSuccess).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Request early access' }));
+
+    expect(await screen.findByText('You’re on the list.')).not.toBeNull();
+    expect(onSuccess).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an accepted request successful when its owner callback throws', async () => {
+    const submit = vi.fn().mockResolvedValue(ACCEPTED);
+    const user = userEvent.setup();
+    render(
+      <LeadForm
+        hash={HASH}
+        score={SCORE}
+        variant="monitoring"
+        submit={submit}
+        capture={vi.fn()}
+        onSuccess={() => {
+          throw new Error('Owner callback failed');
+        }}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Name'), 'Ada Lovelace');
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await user.click(screen.getByRole('button', { name: 'Request early access' }));
+
+    expect(await screen.findByText('You’re on the list.')).not.toBeNull();
+    expect(screen.queryByText('We could not submit your request. Please try again.')).toBeNull();
+    expect(submit).toHaveBeenCalledOnce();
   });
 
   it('preserves values and offers a retry after a failed request', async () => {

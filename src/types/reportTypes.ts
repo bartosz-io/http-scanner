@@ -101,8 +101,10 @@ export interface SharingSectionProps {
 export interface LeadFormProps {
   hash: string;
   score: number;
+  variant?: 'paid-help' | 'monitoring';
   submit?: typeof submitLeadSubmission;
   capture?: typeof capturePostHogEvent;
+  onSuccess?: () => void;
 }
 
 /**

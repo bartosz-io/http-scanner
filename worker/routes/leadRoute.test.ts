@@ -10,7 +10,6 @@ const validSubmission = {
   name: 'Ada Lovelace',
   email: 'ada@example.com',
   message: 'Please help secure my site.',
-  consent: true,
   website: '',
 };
 
@@ -68,26 +67,6 @@ describe('leadRoute', () => {
       error: 'Check the lead form fields and try again',
       code: 'INVALID_LEAD_SUBMISSION',
     });
-  });
-
-  it('maps ineligible reports without echoing submitted personal data', async () => {
-    const route = createRoute(async () => {
-      throw new Error('LEAD_NOT_ELIGIBLE');
-    });
-
-    const response = await route.request('/', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(validSubmission),
-    });
-    const body = await response.text();
-
-    expect(response.status).toBe(400);
-    expect(JSON.parse(body)).toEqual({
-      error: 'Paid help requests are available for reports scoring below 80',
-      code: 'LEAD_NOT_ELIGIBLE',
-    });
-    expect(body).not.toContain(validSubmission.email);
   });
 
   it('does not expose unrecognized operational errors', async () => {

@@ -6,7 +6,6 @@ const valid = {
   name: 'Ada Lovelace',
   email: 'ada@example.com',
   message: 'Please help with CSP.',
-  consent: true,
   website: '',
 };
 
@@ -18,7 +17,6 @@ describe('leadSubmissionSchema', () => {
   it.each([
     { ...valid, name: '' },
     { ...valid, email: 'invalid' },
-    { ...valid, consent: false },
     { ...valid, hash: 'bad' },
     { ...valid, website: 'bot.example' },
     { ...valid, message: 'x'.repeat(LEAD_FIELD_LIMITS.message + 1) },

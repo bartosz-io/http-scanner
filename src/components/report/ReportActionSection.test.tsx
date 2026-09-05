@@ -13,18 +13,19 @@ const props = {
 describe('ReportActionSection', () => {
   it.each([
     [0, 'Need help fixing your security headers?'],
-    [79.99, 'Need help fixing your security headers?'],
-    [80, 'Share Your Results'],
-    [100, 'Share Your Results'],
+    [39.99, 'Need help fixing your security headers?'],
+    [40, 'Know the moment your security drops.'],
+    [100, 'Know the moment your security drops.'],
   ])('selects the action at score %s', (score, heading) => {
     const html = renderToStaticMarkup(<ReportActionSection {...props} score={score} />);
 
     expect(html).toContain(heading);
   });
 
-  it('does not render sharing controls just below the score boundary', () => {
-    const html = renderToStaticMarkup(<ReportActionSection {...props} score={79.99} />);
+  it('replaces sharing controls with the monitoring request above the score boundary', () => {
+    const html = renderToStaticMarkup(<ReportActionSection {...props} score={100} />);
 
+    expect(html).toContain('Security monitoring · Early access');
     expect(html).not.toContain('Share on LinkedIn');
     expect(html).not.toContain('Share on Twitter');
     expect(html).not.toContain(props.shareImageUrl);

@@ -37,7 +37,7 @@ describe('CloudflareLeadNotificationService', () => {
     expect(notification.to).toBe('pietrucha.bartosz+scanner@gmail.com');
     expect(notification.from).toEqual({ email: 'scanner@httpscanner.com', name: 'HTTP Scanner' });
     expect(notification.replyTo).toBe('ada@example.com');
-    expect(notification.subject).toBe('New paid security help request');
+    expect(notification.subject).toBe('New HTTP Scanner contact request');
     expect(notification.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(notification.html).not.toContain('<script>');
     expect(notification.html).toContain('&lt;img src=x&gt;');
@@ -61,7 +61,7 @@ describe('CloudflareLeadNotificationService', () => {
       to: 'pietrucha.bartosz+scanner@gmail.com',
       from: { email: 'scanner@httpscanner.com', name: 'HTTP Scanner' },
       replyTo: 'ada@example.com',
-      subject: 'New paid security help request',
+      subject: 'New HTTP Scanner contact request',
       html: expect.stringContaining('Ada Lovelace'),
       text: expect.stringContaining('https://example.com/report/report-hash'),
     });

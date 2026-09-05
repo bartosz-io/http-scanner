@@ -7,7 +7,6 @@ const valid: LeadSubmissionRequestDTO = {
   name: 'Ada Lovelace',
   email: 'ada@example.com',
   message: 'Please help with CSP.',
-  consent: true,
   website: '',
 };
 

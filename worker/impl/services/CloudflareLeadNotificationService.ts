@@ -4,7 +4,7 @@ import type {
   LeadNotificationService,
 } from '../../interfaces/services/LeadNotificationService';
 
-const SUBJECT = 'New paid security help request';
+const SUBJECT = 'New HTTP Scanner contact request';
 
 export function buildLeadNotification(lead: Lead, config: LeadNotificationConfig) {
   const message = lead.message ? `\n<p><strong>Message:</strong><br>${escapeHtml(lead.message)}</p>` : '';
@@ -15,13 +15,13 @@ export function buildLeadNotification(lead: Lead, config: LeadNotificationConfig
     from: { email: config.from, name: config.fromName },
     replyTo: lead.email,
     subject: SUBJECT,
-    html: `<h1>New paid security help request</h1>
+    html: `<h1>${SUBJECT}</h1>
 <p><strong>Name:</strong> ${escapeHtml(lead.name)}</p>
 <p><strong>Email:</strong> ${escapeHtml(lead.email)}</p>
 <p><strong>Scanned URL:</strong> ${escapeHtml(lead.scannedUrl)}</p>
 <p><strong>Report URL:</strong> <a href="${escapeHtml(lead.reportUrl)}">${escapeHtml(lead.reportUrl)}</a></p>
 <p><strong>Score:</strong> ${lead.score}</p>${message}`,
-    text: `New paid security help request
+    text: `${SUBJECT}
 
 Name: ${lead.name}
 Email: ${lead.email}
