@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { capturePostHogEventWithoutAttribution } from '@/lib/posthogClient';
 import type { ScannerMode } from '@/lib/reportView';
 
-const SURVEY_VERSION = 'v1';
+const SURVEY_VERSION = 'v2';
 const STORAGE_KEY = `http-scanner.scan-intent-survey.${SURVEY_VERSION}`;
 
 export const SCAN_INTENTS = [
@@ -41,7 +41,7 @@ function track(event: SurveyEvent, scannerMode: ScannerMode, intent?: ScanIntent
       survey_version: SURVEY_VERSION,
       scanner_mode: scannerMode,
       ...(intent ? { intent } : {}),
-    });
+    }, { transport: 'sendBeacon', send_instantly: true });
   } catch {
     // Analytics should never interfere with scanning.
   }
@@ -60,27 +60,27 @@ export function useScanIntentSurvey(scannerMode: ScannerMode) {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
+  const recordExposure = useCallback(() => {
+    if (exposed.current) return;
+    const previousStatus = readStatus();
+    if (previousStatus === 'submitted') {
+      setVisible(false);
+      return;
+    }
+    exposed.current = true;
+    if (previousStatus !== 'viewed') {
+      rememberStatus('viewed');
+      track('viewed', scannerMode);
+    }
+  }, [scannerMode]);
+
   useEffect(() => {
     const fieldset = fieldsetRef.current;
     if (!visible || !fieldset || exposed.current) return;
 
-    const recordExposure = () => {
-      if (exposed.current) return;
-      const previousStatus = readStatus();
-      if (previousStatus === 'submitted') {
-        setVisible(false);
-        return;
-      }
-      exposed.current = true;
-      if (previousStatus !== 'viewed') {
-        rememberStatus('viewed');
-        track('viewed', scannerMode);
-      }
-    };
-
     if (typeof IntersectionObserver === 'undefined') {
-      recordExposure();
-      return;
+      const frame = window.requestAnimationFrame(recordExposure);
+      return () => window.cancelAnimationFrame(frame);
     }
 
     const observer = new IntersectionObserver((entries) => {
@@ -91,7 +91,13 @@ export function useScanIntentSurvey(scannerMode: ScannerMode) {
     }, { threshold: 0.25 });
     observer.observe(fieldset);
     return () => observer.disconnect();
-  }, [scannerMode, visible]);
+  }, [recordExposure, visible]);
+
+  function chooseIntent(choice: ScanIntent) {
+    // A picked answer proves the question was visible without waiting for the observer.
+    recordExposure();
+    setIntent(choice);
+  }
 
   function recordScanSubmission() {
     if (!exposed.current || submitted.current || readStatus() === 'submitted') return false;
@@ -107,7 +113,7 @@ export function useScanIntentSurvey(scannerMode: ScannerMode) {
   return {
     visible,
     intent,
-    setIntent,
+    chooseIntent,
     fieldsetRef,
     recordScanSubmission,
     recordScanSuccess: () => track('scan succeeded', scannerMode),

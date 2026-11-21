@@ -65,7 +65,11 @@ it('records the selected intent once and keeps it out of the scan request', asyn
   await submitScan();
   await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
   expect(capture.mock.calls.filter(([event]) => event === 'scan intent survey answered')).toEqual([
-    ['scan intent survey answered', expect.objectContaining({ intent: 'verify_deployment' })],
+    [
+      'scan intent survey answered',
+      expect.objectContaining({ intent: 'verify_deployment', survey_version: 'v2' }),
+      { transport: 'sendBeacon', send_instantly: true },
+    ],
   ]);
   expect(fetchScan).toHaveBeenCalledWith('/api/scan', expect.objectContaining({
     body: JSON.stringify({ url: 'https://example.com' }),
@@ -88,4 +92,23 @@ it('keeps the question visible on return until a scan is submitted without count
   renderForm();
   await screen.findByRole('group', { name: /what brought you here today/i });
   expect(capture.mock.calls.filter(([event]) => event === 'scan intent survey viewed')).toHaveLength(1);
+});
+
+it('sends the chosen answer even if the visibility observer has not run', async () => {
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    disconnect() {}
+  });
+  const onSuccess = renderForm();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('radio', { name: /check a client/i }));
+  await submitScan();
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+
+  expect(capture.mock.calls.map(([event]) => event)).toEqual([
+    'scan intent survey viewed',
+    'scan intent survey answered',
+    'scan intent survey scan submitted',
+    'scan intent survey scan succeeded',
+  ]);
 });

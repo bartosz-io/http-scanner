@@ -116,4 +116,15 @@ describe('initializePostHog', () => {
       score: 47.5,
     });
   });
+
+  it('can send an answer immediately even when the browser is about to navigate', () => {
+    vi.stubEnv('PUBLIC_POSTHOG_PROJECT_TOKEN', 'project-token');
+    vi.stubGlobal('window', { location: new URL('https://httpscanner.com/') });
+
+    const properties = { intent: 'fix_own_site' };
+    const options = { transport: 'sendBeacon', send_instantly: true } as const;
+    capturePostHogEventWithoutAttribution('scan intent survey answered', properties, options);
+
+    expect(posthogMock.capture).toHaveBeenCalledWith('scan intent survey answered', properties, options);
+  });
 });

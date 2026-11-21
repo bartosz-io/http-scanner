@@ -40,7 +40,8 @@ export function capturePostHogEvent(
 
 export function capturePostHogEventWithoutAttribution(
   eventName: string,
-  properties?: EventProperties
+  properties?: EventProperties,
+  ...options: [] | [NonNullable<Parameters<typeof posthog.capture>[2]>]
 ): void {
-  initializePostHog()?.capture(eventName, properties ?? {});
+  initializePostHog()?.capture(eventName, properties ?? {}, ...options);
 }

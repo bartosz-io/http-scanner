@@ -58,7 +58,7 @@ export const ScanForm: React.FC<ScanFormProps> = ({
   onScanStart,
   onScanError 
 }: ScanFormProps) => {
-  const { visible, intent, setIntent, fieldsetRef, recordScanSubmission, recordScanSuccess } =
+  const { visible, intent, chooseIntent, fieldsetRef, recordScanSubmission, recordScanSuccess } =
     useScanIntentSurvey(scannerMode);
   const surveyFieldName = React.useId();
   // Use both React Hook Form for UI validation and useScanForm for API interaction
@@ -143,7 +143,7 @@ export const ScanForm: React.FC<ScanFormProps> = ({
                     name={surveyFieldName}
                     value={id}
                     checked={intent === id}
-                    onChange={() => setIntent(id)}
+                    onChange={() => chooseIntent(id)}
                     className="peer sr-only"
                   />
                   <span className="flex min-h-9 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 peer-checked:border-primary peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
