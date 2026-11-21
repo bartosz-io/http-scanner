@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Search } from 'lucide-react';
 import { useScanForm } from '../hooks/useScanForm';
+import { SCAN_INTENTS, useScanIntentSurvey } from '../hooks/useScanIntentSurvey';
 import type { ScannerMode } from '@/lib/reportView';
 
 
@@ -57,6 +58,9 @@ export const ScanForm: React.FC<ScanFormProps> = ({
   onScanStart,
   onScanError 
 }: ScanFormProps) => {
+  const { visible, intent, setIntent, fieldsetRef, recordScanSubmission, recordScanSuccess } =
+    useScanIntentSurvey(scannerMode);
+  const surveyFieldName = React.useId();
   // Use both React Hook Form for UI validation and useScanForm for API interaction
   const { submitScan, resetForm: resetScanForm } = useScanForm(scannerMode);
   
@@ -71,6 +75,7 @@ export const ScanForm: React.FC<ScanFormProps> = ({
 
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    const trackSurveyScan = recordScanSubmission();
     onScanStart();
     
     try {
@@ -79,6 +84,7 @@ export const ScanForm: React.FC<ScanFormProps> = ({
       
       // Handle successful scan
       if (scanResponse) {
+        if (trackSurveyScan) recordScanSuccess();
         onScanSuccess(scanResponse);
       }
     } catch (error) {
@@ -122,6 +128,32 @@ export const ScanForm: React.FC<ScanFormProps> = ({
             Scan Now
           </Button>
         </div>
+        {visible && (
+          <fieldset ref={fieldsetRef} className="rounded-xl border border-primary/35 bg-primary/5 px-4 pb-4 pt-3 text-left">
+            <legend className="sr-only">What brought you here today? (Optional)</legend>
+            <div aria-hidden="true" className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="text-base font-semibold text-foreground">What brought you here today?</span>
+              <span className="text-sm text-muted-foreground">Optional</span>
+            </div>
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
+              {SCAN_INTENTS.map(({ id, label }) => (
+                <label key={id} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    name={surveyFieldName}
+                    value={id}
+                    checked={intent === id}
+                    onChange={() => setIntent(id)}
+                    className="peer sr-only"
+                  />
+                  <span className="flex min-h-9 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 peer-checked:border-primary peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                    {label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
       </form>
     </Form>
   );
