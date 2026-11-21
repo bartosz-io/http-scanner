@@ -7,6 +7,17 @@ import { ImageRepository } from '../../interfaces/repositories/ImageRepository';
 export class R2ImageRepository implements ImageRepository {
   constructor(private readonly r2Bucket: R2Bucket) {}
 
+  async readImage(key: string): Promise<ArrayBuffer | null> {
+    const object = await this.r2Bucket.get(key);
+    return object ? object.arrayBuffer() : null;
+  }
+
+  async savePng(key: string, bytes: Uint8Array): Promise<void> {
+    await this.r2Bucket.put(key, bytes, {
+      httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=2592000' },
+    });
+  }
+
   /**
    * Delete an image from R2 storage by its key
    * @param key The unique key of the image to delete

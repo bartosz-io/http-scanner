@@ -1,3 +1,7 @@
+import { ScanHistoryContent } from './ScanHistory';
+import { ReportBreadcrumbs } from './ReportBreadcrumbs';
+import { useScanPage } from '@/hooks/useScanPage';
+import { HISTORY_PAGE_SIZE, trendLabel, type ScanPoint, type HistoryPage } from '@shared/scanHistory';
 import React, { useEffect } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,6 +29,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   view,
   onViewChange,
 }) => {
+  const history = useScanPage<ScanPoint, HistoryPage>(`/api/report/${hash}/history?limit=${HISTORY_PAGE_SIZE}`);
   const initialReportView = React.useRef(view);
 
   // Use the custom hook to manage the report state and functionality
@@ -105,12 +110,18 @@ export const ReportView: React.FC<ReportViewProps> = ({
     <div className="site-container mx-auto space-y-8 px-4 py-8">
       {report && (
         <div className="space-y-6">
+          <ReportBreadcrumbs url={report.url} />
           <ReportSummaryBar
             url={report.url}
             createdAt={report.created_at}
             value={view}
             onChange={onViewChange}
           />
+
+          {history.page?.current && <p className="text-sm text-muted-foreground">
+            <strong className="text-foreground">Scan #{history.page.current.scan_number} of {history.page.current.total_scans} for this URL</strong>
+            {' · '}{history.page.current.total_scans === 1 ? 'This is the first measurement. Future scans will appear in the history below.' : trendLabel(history.page.current)}
+          </p>}
 
           {/* Display token warning when URL has a token parameter */}
           {token && (
@@ -140,6 +151,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
                   </div>
                 </div>
               </div>
+
+              <ScanHistoryContent hash={report.hash} state={history} />
 
               {/* Headers section with tabs */}
               <HeadersSection headers={headerData} />

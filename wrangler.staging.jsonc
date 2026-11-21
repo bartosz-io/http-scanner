@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "http-scanner-staging",
+  "main": "worker/staging.ts",
+  "compatibility_date": "2025-04-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "http_scanner_staging_db",
+    "database_id": "82dbc488-d71a-42e9-bd4d-525696821bd2",
+    "migrations_table": "d1_migrations",
+    "migrations_dir": "sql/migrations"
+  }],
+  "r2_buckets": [{
+    "binding": "IMAGES",
+    "bucket_name": "http-scanner-staging-images"
+  }],
+  "vars": {
+    "CDN_DOMAIN": "http-scanner-staging.dev-academy.workers.dev"
+  }
+}

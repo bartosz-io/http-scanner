@@ -1,3 +1,4 @@
+import { formatScore } from '@shared/formatScore';
 import React from 'react';
 import type { ScoreGaugeProps } from '../../types/reportTypes';
 
@@ -52,7 +53,7 @@ export const ScoreGauge: React.FC<ScoreGaugeProps> = ({ score }) => {
         </svg>
         {/* Score text in the center */}
         <div className="absolute inset-0 flex items-center justify-center flex-col">
-          <div className="text-5xl font-bold">{Math.round(score)}</div>
+          <div className="text-4xl font-bold tabular-nums">{formatScore(score)}</div>
           <div className="text-sm text-muted-foreground">Security Score</div>
         </div>
       </div>

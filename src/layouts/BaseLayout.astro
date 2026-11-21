@@ -1,4 +1,5 @@
 ---
+import { FeatureWalkthrough } from '@/components/FeatureWalkthrough';
 import SiteFooter from '@/components/astro/SiteFooter.astro';
 import SiteHeader from '@/components/astro/SiteHeader.astro';
 import SeoHead from '@/components/astro/SeoHead.astro';
@@ -40,6 +41,8 @@ const canonicalUrl = new URL(canonicalPath, Astro.site ?? Astro.url.origin);
       </main>
       <SiteFooter />
     </div>
+
+    <FeatureWalkthrough client:idle />
 
     <script>
       import { getLegacyHashRedirect } from '@/lib/legacyHashRoute';

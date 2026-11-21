@@ -124,3 +124,41 @@
   max-width: 1200px;
   margin-inline: auto;
 }
+
+/* Temporary walkthrough emphasis, removed on step change or dismissal. */
+.feature-tour-highlight {
+  outline: 1px solid rgb(56 189 248 / 0.45);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 6px rgb(56 189 248 / 0.07);
+  scroll-margin-block: 6rem;
+}
+
+.feature-tour-backdrop {
+  box-shadow: 0 0 0 100vmax rgb(31 41 55 / 0.38);
+}
+
+.feature-tour-overlay,
+.feature-tour-backdrop {
+  visibility: hidden;
+}
+
+.feature-tour-overlay[data-placement="above"] .feature-tour-arrow {
+  bottom: -0.375rem;
+  left: 1.5rem;
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+}
+
+.feature-tour-overlay[data-placement="below"] .feature-tour-arrow {
+  top: -0.375rem;
+  left: 1.5rem;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.feature-tour-overlay[data-placement="right"] .feature-tour-arrow {
+  top: 1.5rem;
+  left: -0.375rem;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}

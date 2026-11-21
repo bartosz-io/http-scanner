@@ -1,3 +1,5 @@
+import { getScanIdentity } from '../../../shared/scanIdentity';
+import { CURRENT_SCORING_VERSION } from '../../../shared/scanHistory';
 import { Report } from '../../entities/Report';
 import { isValidReportHash } from '../../../shared/reportHash';
 import { ReportRepository } from '../../interfaces/repositories/ReportRepository';
@@ -17,9 +19,10 @@ export class D1ReportRepository implements ReportRepository {
   constructor(private readonly db: D1Database) {}
 
   async save(report: Report): Promise<void> {
+    const { hostname, projectKey } = getScanIdentity(report.url);
     await this.db.prepare(
-      `INSERT INTO reports (hash, url, created_at, score, headers, deleteToken, share_image_key) 
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO reports (hash, url, created_at, score, headers, deleteToken, share_image_key, hostname, project_key, scoring_version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       report.hash,
@@ -28,7 +31,10 @@ export class D1ReportRepository implements ReportRepository {
       report.score,
       JSON.stringify(report.headers),
       report.deleteToken,
-      report.share_image_key
+      report.share_image_key,
+      hostname,
+      projectKey,
+      CURRENT_SCORING_VERSION
     )
     .run();
   }

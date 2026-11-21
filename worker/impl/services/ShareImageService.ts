@@ -1,10 +1,11 @@
+import type { ImageRepository } from '../../interfaces/repositories/ImageRepository';
 import { ImageService as ImageServiceInterface } from '../../interfaces/services/ImageService';
 import { OgImageGenerator } from './OgImageGenerator';
 
 export class ImageService implements ImageServiceInterface {
   private readonly imageGenerator: OgImageGenerator;
 
-  constructor(private readonly r2Bucket: R2Bucket) {
+  constructor(private readonly images: Pick<ImageRepository, 'savePng'>) {
     this.imageGenerator = new OgImageGenerator();
   }
 
@@ -23,19 +24,7 @@ export class ImageService implements ImageServiceInterface {
         throw new Error('Failed to generate image buffer');
       }
       
-      try {
-        await this.r2Bucket.put(imageKey, imageBuffer, {
-          httpMetadata: {
-            contentType: 'image/png',
-            cacheControl: 'public, max-age=2592000' // 30 days
-          }
-        });
-        console.log(`[ImageService] Successfully stored image in R2 with key: ${imageKey}`);
-      } catch (r2Error) {
-        console.error('[ImageService] Error storing image in R2:', r2Error);
-        throw r2Error;
-      }
-      
+      await this.images.savePng(imageKey, imageBuffer);
       return imageKey;
     } catch (error) {
       console.error('[ImageService] Failed to generate share image:', error);

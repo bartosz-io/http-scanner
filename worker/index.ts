@@ -1,7 +1,9 @@
+import { createImageRoute } from './routes/imageRoute';
+import { createScanHistoryRoute } from './routes/scanHistoryRoute';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { DependencyFactory } from './impl/factories/DependencyFactory';
-import { ERROR_MAP, createErrorResponse, mapErrorResponse } from './impl/middleware/errorHandler';
+import { ERROR_MAP, mapErrorResponse } from './impl/middleware/errorHandler';
 import { cloudflareAccessAuth } from './impl/middleware/cloudflareAccessAuth';
 import { shareRoute } from './routes/shareRoute';
 import { createReportShellRoute } from './routes/reportShellRoute';
@@ -25,6 +27,8 @@ app.route('/report', reportShellRoute);
 
 // Create API router for grouping routes under /api prefix
 const api = new Hono<{ Bindings: Env }>();
+
+api.route('/', createScanHistoryRoute(DependencyFactory.createScanHistoryUseCase));
 
 // Set up API routes
 api.route('/leads', createLeadRoute((env: Env) =>
@@ -82,50 +86,7 @@ api.get('/admin/stats', (c, next) => {
   return adminStatsController.handleFetchStats(c);
 });
 
-// Add endpoint to serve images from R2
-api.get('/images/:key', async (c) => {
-  const key = c.req.param('key');
-  const imagesBucket = c.env.IMAGES;
-    
-  try {
-    // Get the image from R2
-    const image = await imagesBucket.get(key);
-    
-    if (!image) {
-      return c.json(createErrorResponse('NOT_FOUND', 'Image not found'), 404);
-    }
-    
-    // Check if it's an SVG image by looking at the first few bytes
-    const buffer = await image.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    const isTextBased = bytes[0] === 60; // '<' character in ASCII
-    
-    // Set appropriate content type and headers
-    const headers = new Headers();
-    if (isTextBased) {
-      headers.set('Content-Type', 'image/svg+xml');
-    } else {
-      headers.set('Content-Type', 'image/png');
-    }
-    
-    // Set cache control
-    headers.set('Cache-Control', 'public, max-age=2592000'); // 30 days
-    
-    // Add CORS headers to allow embedding in other sites
-    headers.set('Access-Control-Allow-Origin', '*');
-    
-    // Add Content-Disposition header to help browsers display the image
-    headers.set('Content-Disposition', 'inline');
-    
-    // Add Content-Length header
-    headers.set('Content-Length', buffer.byteLength.toString());
-    
-    return new Response(buffer, { headers });
-  } catch (error) {
-    console.error('Error serving image:', error);
-    return c.json(createErrorResponse('INTERNAL_ERROR', 'Failed to serve image'), 500);
-  }
-});
+api.route('/images', createImageRoute(DependencyFactory.createImageRepository));
 
 app.onError((error, c) => {
   console.error('Application error:', error);

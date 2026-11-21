@@ -1,3 +1,5 @@
+import { D1ScanHistoryRepository } from '../repositories/D1ScanHistoryRepository';
+import { FetchScanHistoryUseCase } from '../../usecases/FetchScanHistoryUseCase';
 import { D1ReportRepository } from '../repositories/D1ReportRepository';
 import { D1LeadRepository } from '../repositories/D1LeadRepository';
 import { R2ImageRepository } from '../repositories/R2ImageRepository';
@@ -5,7 +7,7 @@ import { D1StatsRepository } from '../repositories/D1StatsRepository';
 import { FetchHttpService } from '../services/FetchHttpService';
 import { HeaderAnalyzerService } from '../services/HeaderAnalyzerService';
 import { ScoreNormalizerService } from '../services/ScoreNormalizerService';
-import { ImageService } from '../services/R2ImageService';
+import { ImageService } from '../services/ShareImageService';
 import { FileConfigurationService } from '../services/FileConfigurationService';
 import { ScanController } from '../controllers/ScanController';
 import { ReportController } from '../controllers/ReportController';
@@ -36,6 +38,10 @@ import { CloudflareLeadNotificationService } from '../services/CloudflareLeadNot
  * and maintain the application's dependency graph.
  */
 export class DependencyFactory {
+  static createScanHistoryUseCase(env: Pick<Env, 'DB'>): FetchScanHistoryUseCase {
+    return new FetchScanHistoryUseCase(new D1ScanHistoryRepository(env.DB));
+  }
+
   /**
    * Create a repository for reports
    * @param db The D1 database instance
@@ -50,8 +56,8 @@ export class DependencyFactory {
    * @param r2Bucket The R2 bucket instance
    * @returns An image repository implementation
    */
-  static createImageRepository(r2Bucket: R2Bucket): ImageRepository {
-    return new R2ImageRepository(r2Bucket);
+  static createImageRepository(env: Pick<Env, 'IMAGES'>): ImageRepository {
+    return new R2ImageRepository(env.IMAGES);
   }
 
   /**
@@ -72,7 +78,7 @@ export class DependencyFactory {
     const scoreNormalizer = new ScoreNormalizerService();
     const configService = new FileConfigurationService();
     const headerAnalyzerService = new HeaderAnalyzerService(scoreNormalizer, configService);
-    const imageService = new ImageService(env.IMAGES);
+    const imageService = new ImageService(this.createImageRepository(env));
 
     // Create use case
     const scanUrlUseCase = new ScanUrlUseCase(
@@ -166,7 +172,7 @@ export class DependencyFactory {
   }): DeleteReportController {
     // Create repositories
     const reportRepository = this.createReportRepository(env.DB);
-    const imageRepository = this.createImageRepository(env.IMAGES);
+    const imageRepository = this.createImageRepository(env);
 
     // Create use case
     const deleteReportUseCase = new DeleteReportUseCase(

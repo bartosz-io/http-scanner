@@ -1,3 +1,4 @@
+import { formatScore } from '@shared/formatScore';
 import React from 'react';
 import type { ReportListItemDTO } from '../types';
 import { TableCell, TableRow as ShadcnTableRow } from "@/components/ui/table";
@@ -64,7 +65,7 @@ export const TableRow: React.FC<TableRowProps> = ({ scan }: TableRowProps) => {
       </TableCell>
       <TableCell className="text-left">{formatDate()}</TableCell>
       <TableCell className={`font-medium text-left ${getScoreColorClass()}`}>
-        {scan.score.toFixed(1)}
+        {formatScore(scan.score)}
       </TableCell>
     </ShadcnTableRow>
   );
