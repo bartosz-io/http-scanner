@@ -58,9 +58,15 @@ export const ScanForm: React.FC<ScanFormProps> = ({
   onScanStart,
   onScanError 
 }: ScanFormProps) => {
-  const { visible, intent, chooseIntent, fieldsetRef, recordScanSubmission, recordScanSuccess } =
+  const { visible, intent, chooseIntent, fieldsetRef, requiresAnswer, recordScanSubmission, recordScanSuccess } =
     useScanIntentSurvey(scannerMode);
   const surveyFieldName = React.useId();
+  const surveyErrorId = `${surveyFieldName}-error`;
+  const [surveyError, setSurveyError] = React.useState(false);
+
+  React.useEffect(() => {
+    if (surveyError && visible) fieldsetRef.current?.focus();
+  }, [fieldsetRef, surveyError, visible]);
   // Use both React Hook Form for UI validation and useScanForm for API interaction
   const { submitScan, resetForm: resetScanForm } = useScanForm(scannerMode);
   
@@ -75,6 +81,11 @@ export const ScanForm: React.FC<ScanFormProps> = ({
 
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    if (requiresAnswer()) {
+      setSurveyError(true);
+      return;
+    }
+
     const trackSurveyScan = recordScanSubmission();
     onScanStart();
     
@@ -100,7 +111,7 @@ export const ScanForm: React.FC<ScanFormProps> = ({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="flex flex-col sm:flex-row gap-2">
           <FormField
             control={form.control}
@@ -129,11 +140,18 @@ export const ScanForm: React.FC<ScanFormProps> = ({
           </Button>
         </div>
         {visible && (
-          <fieldset ref={fieldsetRef} className="rounded-xl border border-primary/35 bg-primary/5 px-4 pb-4 pt-3 text-left">
-            <legend className="sr-only">What brought you here today? (Optional)</legend>
+          <fieldset
+            ref={fieldsetRef}
+            tabIndex={-1}
+            aria-describedby={surveyError ? surveyErrorId : undefined}
+            className={`rounded-xl border px-4 pb-4 pt-3 text-left transition-colors ${
+              surveyError ? 'border-destructive bg-destructive/5 ring-1 ring-destructive' : 'border-primary/35 bg-primary/5'
+            }`}
+          >
+            <legend className="sr-only">What brought you here today? (Required)</legend>
             <div aria-hidden="true" className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="text-base font-semibold text-foreground">What brought you here today?</span>
-              <span className="text-sm text-muted-foreground">Optional</span>
+              <span className="text-sm text-muted-foreground">Required</span>
             </div>
             <div className="grid gap-2 sm:flex sm:flex-wrap">
               {SCAN_INTENTS.map(({ id, label }) => (
@@ -143,7 +161,11 @@ export const ScanForm: React.FC<ScanFormProps> = ({
                     name={surveyFieldName}
                     value={id}
                     checked={intent === id}
-                    onChange={() => chooseIntent(id)}
+                    required
+                    onChange={() => {
+                      chooseIntent(id);
+                      setSurveyError(false);
+                    }}
                     className="peer sr-only"
                   />
                   <span className="flex min-h-9 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/60 peer-checked:border-primary peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
@@ -152,6 +174,11 @@ export const ScanForm: React.FC<ScanFormProps> = ({
                 </label>
               ))}
             </div>
+            {surveyError && (
+              <p id={surveyErrorId} role="alert" className="mt-3 text-sm font-medium text-destructive">
+                Choose an answer to start the scan.
+              </p>
+            )}
           </fieldset>
         )}
       </form>

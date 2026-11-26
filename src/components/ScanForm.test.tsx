@@ -45,13 +45,22 @@ async function submitScan() {
   await user.click(screen.getByRole('button', { name: /scan now/i }));
 }
 
-it('runs a scan without answering the question', async () => {
+it('highlights the unanswered question and keeps the URL until an option is chosen', async () => {
   const onSuccess = renderForm();
   await screen.findByRole('group', { name: /what brought you here today/i });
   await submitScan();
+  const error = await screen.findByRole('alert');
+  expect(error.textContent).toBe('Choose an answer to start the scan.');
+  expect(fetchScan).not.toHaveBeenCalled();
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('example.com');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('radio', { name: /find what to fix/i }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.click(screen.getByRole('button', { name: /scan now/i }));
   await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
   expect(capture.mock.calls.map(([event]) => event)).toEqual([
     'scan intent survey viewed',
+    'scan intent survey answered',
     'scan intent survey scan submitted',
     'scan intent survey scan succeeded',
   ]);
@@ -67,7 +76,7 @@ it('records the selected intent once and keeps it out of the scan request', asyn
   expect(capture.mock.calls.filter(([event]) => event === 'scan intent survey answered')).toEqual([
     [
       'scan intent survey answered',
-      expect.objectContaining({ intent: 'verify_deployment', survey_version: 'v2' }),
+      expect.objectContaining({ intent: 'verify_deployment', survey_version: 'v3' }),
       { transport: 'sendBeacon', send_instantly: true },
     ],
   ]);

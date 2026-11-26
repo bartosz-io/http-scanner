@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { capturePostHogEventWithoutAttribution } from '@/lib/posthogClient';
 import type { ScannerMode } from '@/lib/reportView';
 
-const SURVEY_VERSION = 'v2';
+const SURVEY_VERSION = 'v3';
 const STORAGE_KEY = `http-scanner.scan-intent-survey.${SURVEY_VERSION}`;
 
 export const SCAN_INTENTS = [
@@ -115,6 +115,7 @@ export function useScanIntentSurvey(scannerMode: ScannerMode) {
     intent,
     chooseIntent,
     fieldsetRef,
+    requiresAnswer: () => !intent && !submitted.current && readStatus() !== 'submitted',
     recordScanSubmission,
     recordScanSuccess: () => track('scan succeeded', scannerMode),
   };
