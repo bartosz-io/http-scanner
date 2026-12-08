@@ -139,15 +139,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
                   </div>
                 </div>
 
-                {/* Right column: Sharing options */}
+                {/* Right column: Course offer */}
                 <div className="flex h-full">
                   <div className="flex-grow">
-                    <ReportActionSection
-                      url={report.url}
-                      score={report.score}
-                      hash={report.hash}
-                      shareImageUrl={report.share_image_url}
-                    />
+                    <ReportActionSection key={report.hash} headers={headerData} />
                   </div>
                 </div>
               </div>

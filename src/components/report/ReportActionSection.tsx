@@ -1,244 +1,188 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
-import { LeadForm } from './LeadForm';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { ArrowUpRight, BookOpen } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { capturePostHogEventWithoutAttribution } from '@/lib/posthogClient';
-import type { SharingSectionProps } from '@/types/reportTypes';
+import type { ReportHeaderGroups } from '@/lib/reportView';
+import type { HeaderEntry } from '@/types';
 
-const FULLSCREEN_PROMPT_DISMISSED_KEY = 'http-scanner.monitoring-fullscreen-dismissed.v1';
-type FullscreenPromptTrigger = 'scroll' | 'time';
-let fullscreenPromptSuppressedInMemory = false;
+const OFFERS = {
+  csp: {
+    title: 'Review how your site controls script loading',
+    description: 'Set up CSP and verify what it blocks in a hands-on lab.',
+  },
+  reporting: {
+    title: 'Want to see what your CSP blocks?',
+    description: 'Your CSP has no reporting directive. Learn to collect violation reports.',
+  },
+  cors: {
+    title: 'Should any origin be able to read this response?',
+    description: 'This response allows any origin. Learn when to restrict CORS.',
+  },
+  general: {
+    title: 'Build practical browser security skills',
+    description: 'Hands-on labs for same-origin policy, CORS, CSP, reporting, and SRI.',
+  },
+} as const;
 
-function wasFullscreenPromptDismissed() {
-  try {
-    fullscreenPromptSuppressedInMemory =
-      window.localStorage.getItem(FULLSCREEN_PROMPT_DISMISSED_KEY) === 'true';
-    return fullscreenPromptSuppressedInMemory;
-  } catch {
-    return fullscreenPromptSuppressedInMemory;
-  }
-}
-
-function rememberFullscreenPromptSuppression() {
-  fullscreenPromptSuppressedInMemory = true;
-  try {
-    window.localStorage.setItem(FULLSCREEN_PROMPT_DISMISSED_KEY, 'true');
-  } catch {
-    // The prompt still remains dismissed for the current page session.
-  }
-}
-
-export function ReportActionSection(props: SharingSectionProps) {
-  if (props.score < 40) {
-    return <LeadForm hash={props.hash} score={props.score} variant="paid-help" />;
+function selectAngle(headers: readonly HeaderEntry[]): keyof typeof OFFERS {
+  const csp = headers.find(({ name }) => name.toLowerCase() === 'content-security-policy');
+  if (csp && (!csp.present || csp.status === 'missing' || csp.status === 'fail' || csp.status === 'partial')) {
+    return 'csp';
   }
 
-  return <MonitoringActionSection {...props} />;
+  const hasWildcardCors = headers.some(({ name, present, value }) =>
+    name.toLowerCase() === 'access-control-allow-origin' && present && value?.trim() === '*',
+  );
+  if (hasWildcardCors) return 'cors';
+
+  const policy = csp?.value?.trim();
+  if (csp?.present && policy && !/(?:^|[;,])\s*report-(?:uri|to)(?=\s|[;,]|$)/i.test(policy)) {
+    return 'reporting';
+  }
+
+  return 'general';
 }
 
-function MonitoringActionSection(props: SharingSectionProps) {
-  const [showStickyCta, setShowStickyCta] = useState(false);
-  const [showFullscreenPrompt, setShowFullscreenPrompt] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
-  const impressionTracked = useRef(false);
-  const fullscreenPromptHandled = useRef(false);
-  const fullscreenPromptTrigger = useRef<FullscreenPromptTrigger | null>(null);
+export function ReportActionSection({ headers }: { headers: ReportHeaderGroups }) {
+  const entries = [...headers.detected, ...headers.missing, ...headers.leaking];
+  const angle = selectAngle(entries);
+  const offer = OFFERS[angle];
+  const missingCsp = angle === 'csp' && entries.some(({ name, present, status }) =>
+    name.toLowerCase() === 'content-security-policy' && (!present || status === 'missing'),
+  );
+
+  return (
+    <CourseOfferCard
+      key={angle}
+      angle={angle}
+      offer={offer}
+      title={missingCsp ? 'Your site is missing a Content Security Policy' : offer.title}
+    />
+  );
+}
+
+function CourseOfferCard({
+  angle,
+  offer,
+  title,
+}: {
+  angle: keyof typeof OFFERS;
+  offer: (typeof OFFERS)[keyof typeof OFFERS];
+  title: string;
+}) {
+  const card = useRef<HTMLElement>(null);
+  const [showBar, setShowBar] = useState(false);
 
   useEffect(() => {
-    if (wasFullscreenPromptDismissed()) {
-      fullscreenPromptHandled.current = true;
-      return;
-    }
+    const element = card.current;
+    if (!element) return;
 
-    const openFullscreenPrompt = (trigger: FullscreenPromptTrigger) => {
-      if (fullscreenPromptHandled.current || wasFullscreenPromptDismissed()) {
-        fullscreenPromptHandled.current = true;
-        return;
-      }
-
-      fullscreenPromptHandled.current = true;
-      fullscreenPromptTrigger.current = trigger;
-      setShowFullscreenPrompt(true);
-      capturePostHogEventWithoutAttribution('monitoring fullscreen prompt viewed', {
-        hash: props.hash,
-        score: props.score,
-        trigger,
-      });
-    };
-    const timer = window.setTimeout(() => openFullscreenPrompt('time'), 20_000);
-    const handleScroll = () => {
-      if (window.scrollY >= window.innerHeight * 2) {
-        openFullscreenPrompt('scroll');
-      }
-    };
-    const handleStorage = (event: StorageEvent) => {
-      if (
-        event.key === FULLSCREEN_PROMPT_DISMISSED_KEY &&
-        event.newValue === 'true'
-      ) {
-        fullscreenPromptSuppressedInMemory = true;
-        fullscreenPromptHandled.current = true;
-        fullscreenPromptTrigger.current = null;
-        setShowFullscreenPrompt(false);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('storage', handleStorage);
-    handleScroll();
+    const updateBar = () => setShowBar(element.getBoundingClientRect().bottom <= 0);
+    const frame = window.requestAnimationFrame(updateBar);
+    window.addEventListener('scroll', updateBar, { passive: true });
+    window.addEventListener('resize', updateBar);
 
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('storage', handleStorage);
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', updateBar);
+      window.removeEventListener('resize', updateBar);
     };
-  }, [props.hash, props.score]);
-
-  const handleFullscreenPromptOpenChange = (isOpen: boolean) => {
-    setShowFullscreenPrompt(isOpen);
-    if (!isOpen) {
-      fullscreenPromptHandled.current = true;
-      rememberFullscreenPromptSuppression();
-
-      if (fullscreenPromptTrigger.current) {
-        capturePostHogEventWithoutAttribution('monitoring fullscreen prompt dismissed', {
-          hash: props.hash,
-          score: props.score,
-          trigger: fullscreenPromptTrigger.current,
-        });
-        fullscreenPromptTrigger.current = null;
-      }
-    }
-  };
-
-  const handleInlineMonitoringSuccess = () => {
-    fullscreenPromptHandled.current = true;
-    rememberFullscreenPromptSuppression();
-    setShowFullscreenPrompt(false);
-  };
-
-  const handleFullscreenMonitoringSuccess = () => {
-    fullscreenPromptHandled.current = true;
-    rememberFullscreenPromptSuppression();
-
-    if (fullscreenPromptTrigger.current) {
-      capturePostHogEventWithoutAttribution('monitoring fullscreen prompt converted', {
-        hash: props.hash,
-        score: props.score,
-        trigger: fullscreenPromptTrigger.current,
-      });
-      fullscreenPromptTrigger.current = null;
-    }
-  };
+  }, []);
 
   useEffect(() => {
-    const updateStickyCta = () => {
-      const isBelowFold = (formRef.current?.getBoundingClientRect().bottom ?? 1) <= 0;
-      setShowStickyCta(isBelowFold);
+    const element = card.current;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
 
-      if (isBelowFold && !impressionTracked.current) {
-        impressionTracked.current = true;
-        capturePostHogEventWithoutAttribution('monitoring sticky cta viewed', {
-          hash: props.hash,
-          score: props.score,
-        });
-      }
-    };
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting || entry.intersectionRatio < 0.25) return;
 
-    const initialCheck = window.setTimeout(updateStickyCta, 0);
-    window.addEventListener('scroll', updateStickyCta, { passive: true });
-    window.addEventListener('resize', updateStickyCta);
+      observer.disconnect();
+      capturePostHogEventWithoutAttribution('report course offer viewed', { course_angle: angle });
+    }, { threshold: 0.25 });
 
-    return () => {
-      window.clearTimeout(initialCheck);
-      window.removeEventListener('scroll', updateStickyCta);
-      window.removeEventListener('resize', updateStickyCta);
-    };
-  }, [props.hash, props.score]);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [angle]);
 
-  const scrollToForm = () => {
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    capturePostHogEventWithoutAttribution('monitoring sticky cta clicked', {
-      hash: props.hash,
-      score: props.score,
-    });
-  };
+  const link = new URL('https://dev-academy.com/security-starter-kit');
+  link.search = new URLSearchParams({
+    utm_source: 'http_scanner',
+    utm_medium: 'referral',
+    utm_campaign: 'security_starter_kit',
+    utm_content: angle,
+  }).toString();
 
   return (
     <>
-      <div
-        id="monitoring-early-access"
-        ref={formRef}
-        className="h-full scroll-mt-20"
-      >
-        <LeadForm
-          hash={props.hash}
-          score={props.score}
-          variant="monitoring"
-          onSuccess={handleInlineMonitoringSuccess}
-        />
-      </div>
-
-      {showStickyCta && (
-        <aside
-          aria-label="Security monitoring early access"
-          className="fixed inset-x-0 top-0 z-50 border-b-2 border-orange-500 bg-zinc-950 text-white shadow-xl"
-        >
-          <div className="site-container mx-auto flex items-center justify-between gap-3 px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2 text-sm font-bold sm:text-base">
-              <span
-                aria-hidden="true"
-                className="size-3 shrink-0 rounded-full bg-orange-400 shadow-[0_0_10px_rgba(251,146,60,0.95)] motion-safe:animate-pulse"
-              />
-              <span className="truncate">
-                <span>Security Monitoring</span>
-                <span className="hidden sm:inline"> · Know when your security drops</span>
-              </span>
+      <section ref={card} tabIndex={-1} aria-label="Security Starter Kit course offer" className="relative scroll-mt-20 flex h-full flex-col justify-center rounded-xl border border-amber-300/70 bg-gradient-to-br from-amber-50 via-background to-background p-4 text-left sm:p-5 dark:border-amber-400/35 dark:from-amber-950/30">
+        <p className="absolute right-3 top-0 z-10 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-md border border-amber-300/70 bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-200">
+          <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
+          Security Starter Kit <span className="font-normal">· Paid course</span>
+        </p>
+        <div className="grid gap-2.5">
+          <div className="min-w-0 space-y-1.5">
+            <div>
+              <h2 className="text-xl font-semibold leading-tight tracking-tight">{title}</h2>
+              <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{offer.description}</p>
             </div>
-            <button
+            <div>
+              <Button asChild size="sm" className="max-w-full bg-amber-300 font-semibold text-amber-950 hover:bg-amber-200">
+                <a
+                  href={link.href}
+                  onClick={() => capturePostHogEventWithoutAttribution(
+                    'report course offer clicked',
+                    { course_angle: angle },
+                    { transport: 'sendBeacon', send_instantly: true },
+                  )}
+                >
+                  Explore Security Starter Kit
+                  <ArrowUpRight aria-hidden="true" className="size-4" />
+                </a>
+              </Button>
+            </div>
+          </div>
+          <figure className="space-y-1">
+            <img
+              src="/images/security-starter-kit-lesson.webp"
+              alt="Lesson slide showing how the browser separates two origins"
+              width={640}
+              height={360}
+              loading="lazy"
+              className="block h-auto w-full border border-border bg-white"
+            />
+            <figcaption className="text-xs leading-snug text-muted-foreground">
+              From the course: Same-origin policy
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      {showBar && (
+        <aside aria-label="Security Starter Kit shortcut" className="fixed inset-x-0 top-0 z-50 border-b border-amber-300/70 bg-background shadow-md">
+          <div className="site-container mx-auto flex items-center justify-between gap-3 px-4 py-2">
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <BookOpen className="size-4 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+              <span className="truncate font-semibold">Security Starter Kit</span>
+              <span className="hidden min-w-0 truncate text-muted-foreground sm:block">{title}</span>
+            </div>
+            <Button
               type="button"
-              onClick={scrollToForm}
-              className="shrink-0 rounded-md bg-orange-600 px-4 py-2 text-sm font-bold text-white shadow-md transition-colors hover:bg-orange-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+              size="sm"
+              className="shrink-0 bg-amber-300 text-amber-950 hover:bg-amber-200"
+              onClick={() => {
+                capturePostHogEventWithoutAttribution('report course offer bar clicked', { course_angle: angle });
+                card.current?.focus({ preventScroll: true });
+                card.current?.scrollIntoView({
+                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                  block: 'start',
+                });
+              }}
             >
-              Get early access
-            </button>
+              See course offer
+            </Button>
           </div>
         </aside>
       )}
-
-      <AlertDialog
-        open={showFullscreenPrompt}
-        onOpenChange={handleFullscreenPromptOpenChange}
-      >
-        <AlertDialogContent className="inset-0 top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 items-start justify-center overflow-y-auto rounded-none border-0 bg-zinc-950/95 px-4 py-20 sm:max-w-none sm:items-center">
-          <AlertDialogTitle className="sr-only">
-            Security monitoring early access
-          </AlertDialogTitle>
-          <AlertDialogDescription className="sr-only">
-            Request early access to security monitoring alerts.
-          </AlertDialogDescription>
-          <AlertDialogCancel
-            aria-label="Close monitoring early access"
-            className="fixed top-4 right-4 z-10 size-14 rounded-full border-2 border-orange-400 bg-zinc-950 p-0 text-white shadow-lg hover:bg-zinc-800 hover:text-white focus-visible:ring-orange-400"
-          >
-            <X className="size-8" aria-hidden="true" />
-          </AlertDialogCancel>
-          <div className="w-full max-w-2xl">
-            <LeadForm
-              hash={props.hash}
-              score={props.score}
-              variant="monitoring"
-              onSuccess={handleFullscreenMonitoringSuccess}
-            />
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

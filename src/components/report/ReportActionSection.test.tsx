@@ -1,33 +1,30 @@
 // @vitest-environment jsdom
 
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { ReportActionSection } from './ReportActionSection';
 
-const props = {
-  url: 'https://example.com',
-  hash: '9249232fefb9a1c0455ba007d7784f6c',
-  shareImageUrl: 'https://example.com/share.png',
-};
+const emptyGroups = { detected: [], missing: [], leaking: [] };
 
-describe('ReportActionSection', () => {
-  it.each([
-    [0, 'Need help fixing your security headers?'],
-    [39.99, 'Need help fixing your security headers?'],
-    [40, 'Know the moment your security drops.'],
-    [100, 'Know the moment your security drops.'],
-  ])('selects the action at score %s', (score, heading) => {
-    const html = renderToStaticMarkup(<ReportActionSection {...props} score={score} />);
+it('replaces both report forms with the course offer when there is no matched finding', () => {
+  const html = renderToStaticMarkup(<ReportActionSection headers={emptyGroups} />);
 
-    expect(html).toContain(heading);
-  });
+  expect(html).toContain('Build practical browser security skills');
+  expect(html).toContain('Explore Security Starter Kit');
+  expect(html).not.toContain('Security monitoring');
+  expect(html).not.toContain('Request help');
+  expect(html).not.toContain('<form');
+});
 
-  it('replaces sharing controls with the monitoring request above the score boundary', () => {
-    const html = renderToStaticMarkup(<ReportActionSection {...props} score={100} />);
+it.each([
+  [{ name: 'content-security-policy', present: false }, 'csp'],
+  [{ name: 'content-security-policy', present: true, value: "default-src 'self'" }, 'reporting'],
+  [{ name: 'access-control-allow-origin', present: true, value: '*' }, 'cors'],
+])('matches the course link to the observed header %j', (header, angle) => {
+  const group = header.present ? 'detected' : 'missing';
+  const headers = { ...emptyGroups, [group]: [{ ...header, weight: 0, leaking: false }] };
+  const html = renderToStaticMarkup(<ReportActionSection headers={headers} />);
 
-    expect(html).toContain('Security monitoring · Early access');
-    expect(html).not.toContain('Share on LinkedIn');
-    expect(html).not.toContain('Share on Twitter');
-    expect(html).not.toContain(props.shareImageUrl);
-  });
+  expect(html).toContain('https://dev-academy.com/security-starter-kit?');
+  expect(html).toContain(`utm_content=${angle}`);
 });
